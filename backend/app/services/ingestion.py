@@ -2,26 +2,18 @@ import logging
 import time
 from datetime import datetime, timezone, timedelta
 from typing import List, Dict, Any, Optional
+
 import requests
 from sqlalchemy.orm import Session
+
 from app.config import settings
 from app.models import Observation, Forecast, WorkerLog
 from app.services.anomaly_service import evaluate_and_persist_anomaly
 from app.ml.forecaster import generate_forecasts_for_observation
 
-logger = logging.getLogger("delhi_twin.services.ingestion")
+logger = logging.getLogger("baramati_twin.services.ingestion")
 
-DELHI_LOCATIONS = [
-    {"name": "Central Delhi", "latitude": 28.6139, "longitude": 77.2090},
-    {"name": "North Delhi", "latitude": 28.7041, "longitude": 77.1025},
-    {"name": "South Delhi", "latitude": 28.5244, "longitude": 77.1855},
-    {"name": "East Delhi", "latitude": 28.6280, "longitude": 77.2770},
-    {"name": "West Delhi", "latitude": 28.6517, "longitude": 77.0855},
-    {"name": "North-East Delhi", "latitude": 28.6800, "longitude": 77.2800},
-    {"name": "North-West Delhi", "latitude": 28.7200, "longitude": 77.0500},
-    {"name": "South-East Delhi", "latitude": 28.5600, "longitude": 77.3000},
-    {"name": "South-West Delhi", "latitude": 28.5700, "longitude": 77.0500},
-]
+MONITORING_LOCATIONS = settings.MONITORING_LOCATIONS
 
 POLLUTANT_FIELDS = [
     "pm2_5",
@@ -55,19 +47,39 @@ def parse_timestamp(ts_str: Optional[str]) -> datetime:
     if not ts_str:
         return datetime.now(timezone.utc)
     try:
-        # ISO timestamp from Open-Meteo (e.g., '2026-10-09T21:30')
         dt = datetime.fromisoformat(ts_str)
         if dt.tzinfo is None:
-            # Open-Meteo returns timezone Asia/Kolkata (UTC+5:30)
-            dt = dt.replace(tzinfo=timezone(timedelta(hours=5, minutes=30))).astimezone(timezone.utc)
+            dt = dt.replace(
+                tzinfo=timezone(timedelta(hours=5, minutes=30))
+            ).astimezone(timezone.utc)
         return dt
     except Exception:
         return datetime.now(timezone.utc)
 
 
+def validate_monitoring_locations(locations: List[Dict[str, Any]]) -> None:
+    if not locations:
+        raise ValueError("MONITORING_LOCATIONS must contain at least one location")
+
+    names = set()
+    for location in locations:
+        name = str(location.get("name", "")).strip()
+        if not name:
+            raise ValueError("Every monitoring location must have a non-empty name")
+        if name in names:
+            raise ValueError(f"Duplicate monitoring location name: {name}")
+        names.add(name)
+
+        latitude = float(location["latitude"])
+        longitude = float(location["longitude"])
+        if not -90 <= latitude <= 90 or not -180 <= longitude <= 180:
+            raise ValueError(f"Invalid coordinates for monitoring location: {name}")
+
+
 def fetch_open_meteo_data(retries: int = 2) -> List[Dict[str, Any]]:
-    latitudes = [loc["latitude"] for loc in DELHI_LOCATIONS]
-    longitudes = [loc["longitude"] for loc in DELHI_LOCATIONS]
+    validate_monitoring_locations(MONITORING_LOCATIONS)
+    latitudes = [loc["latitude"] for loc in MONITORING_LOCATIONS]
+    longitudes = [loc["longitude"] for loc in MONITORING_LOCATIONS]
 
     params = {
         "latitude": ",".join(map(str, latitudes)),
@@ -88,12 +100,15 @@ def fetch_open_meteo_data(retries: int = 2) -> List[Dict[str, Any]]:
             data = response.json()
             if isinstance(data, dict):
                 data = [data]
-            if isinstance(data, list) and len(data) == len(DELHI_LOCATIONS):
+            if isinstance(data, list) and len(data) == len(MONITORING_LOCATIONS):
                 return data
-            raise ValueError(f"Unexpected response length: expected {len(DELHI_LOCATIONS)}, got {len(data)}")
+            received = len(data) if isinstance(data, list) else "non-list response"
+            raise ValueError(
+                f"Unexpected response length: expected {len(MONITORING_LOCATIONS)}, got {received}"
+            )
         except Exception as exc:
             last_error = exc
-            logger.warning(f"Fetch attempt {attempt + 1}/{retries} failed: {exc}")
+            logger.warning("Fetch attempt %s/%s failed: %s", attempt + 1, retries, exc)
             if attempt < retries - 1:
                 time.sleep(2 ** attempt)
 
@@ -101,9 +116,7 @@ def fetch_open_meteo_data(retries: int = 2) -> List[Dict[str, Any]]:
 
 
 def validate_and_normalize_measurement(current: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    Validates pollutant values and normalizes units.
-    """
+    """Validate pollutant values and normalize the existing CO convention."""
     def sanitize(val, min_val, max_val):
         if val is None:
             return None
@@ -121,14 +134,11 @@ def validate_and_normalize_measurement(current: Dict[str, Any]) -> Dict[str, Any
     so2 = sanitize(current.get("sulphur_dioxide"), 0, 1000)
     raw_co = sanitize(current.get("carbon_monoxide"), 0, 100000)
     o3 = sanitize(current.get("ozone"), 0, 1000)
-
-    # Normalize CO from µg/m³ to mg/m³ if needed
     co = round(raw_co / 1000.0, 2) if raw_co and raw_co > 15 else raw_co
 
     aqi_raw = current.get("us_aqi")
     aqi = int(round(float(aqi_raw))) if aqi_raw is not None else None
 
-    # Quality check
     quality = "VALID"
     if pm25 is None and pm10 is None and aqi is None:
         quality = "SUSPICIOUS"
@@ -146,10 +156,9 @@ def validate_and_normalize_measurement(current: Dict[str, Any]) -> Dict[str, Any
 
 
 def update_freshness_statuses(db: Session):
-    """
-    Sets freshness_status to STALE if last observation exceeds threshold.
-    """
-    cutoff = datetime.now(timezone.utc) - timedelta(minutes=settings.STALE_THRESHOLD_MINUTES)
+    cutoff = datetime.now(timezone.utc) - timedelta(
+        minutes=settings.STALE_THRESHOLD_MINUTES
+    )
     db.query(Observation).filter(
         Observation.observation_timestamp < cutoff,
         Observation.freshness_status == "LIVE",
@@ -157,15 +166,7 @@ def update_freshness_statuses(db: Session):
 
 
 def run_ingestion_pipeline(db: Session) -> Dict[str, Any]:
-    """
-    Executes a complete ingestion run:
-    1. Fetches source data from Open-Meteo.
-    2. Validates and normalizes records.
-    3. Deduplicates against Observation table.
-    4. Persists new observations.
-    5. Triggers anomaly detection and multi-horizon forecasts.
-    6. Updates freshness and logs execution in WorkerLog.
-    """
+    """Fetch, validate, deduplicate and persist one Baramati grid ingestion cycle."""
     worker_log = WorkerLog(
         job_name="open_meteo_ingestion",
         started_at=datetime.now(timezone.utc),
@@ -179,26 +180,27 @@ def run_ingestion_pipeline(db: Session) -> Dict[str, Any]:
         api_data = fetch_open_meteo_data()
         now_utc = datetime.now(timezone.utc)
 
-        for loc_cfg, loc_data in zip(DELHI_LOCATIONS, api_data):
+        for loc_cfg, loc_data in zip(MONITORING_LOCATIONS, api_data):
             current = loc_data.get("current", {})
             obs_time = parse_timestamp(current.get("time"))
             norm = validate_and_normalize_measurement(current)
 
-            # Check if this exact observation already exists for this station
             existing = db.query(Observation).filter(
                 Observation.station_name == loc_cfg["name"],
                 Observation.observation_timestamp == obs_time,
             ).first()
-
             if existing:
-                logger.debug(f"Observation for {loc_cfg['name']} at {obs_time} already exists. Skipping.")
+                logger.debug(
+                    "Observation for %s at %s already exists. Skipping.",
+                    loc_cfg["name"], obs_time,
+                )
                 continue
 
-            # Determine freshness
+            age = now_utc - obs_time
             freshness = "LIVE"
-            if (now_utc - obs_time) > timedelta(minutes=settings.STALE_THRESHOLD_MINUTES):
+            if age > timedelta(minutes=settings.STALE_THRESHOLD_MINUTES):
                 freshness = "STALE"
-            elif (now_utc - obs_time) > timedelta(minutes=settings.DELAYED_THRESHOLD_MINUTES):
+            elif age > timedelta(minutes=settings.DELAYED_THRESHOLD_MINUTES):
                 freshness = "DELAYED"
 
             obs = Observation(
@@ -221,37 +223,35 @@ def run_ingestion_pipeline(db: Session) -> Dict[str, Any]:
                 raw_data=current,
             )
             db.add(obs)
-            db.flush()  # assign ID
+            db.flush()
 
-            # Evaluate Anomaly
             evaluate_and_persist_anomaly(db, obs)
-
-            # Generate and Persist Forecasts
             forecasts = generate_forecasts_for_observation(obs)
-            for fc in forecasts:
-                # Replace existing forecast for this station/target/model
+            for forecast in forecasts:
                 db.query(Forecast).filter(
-                    Forecast.station_name == fc.station_name,
-                    Forecast.target_timestamp == fc.target_timestamp,
-                    Forecast.model_version == fc.model_version,
+                    Forecast.station_name == forecast.station_name,
+                    Forecast.target_timestamp == forecast.target_timestamp,
+                    Forecast.model_version == forecast.model_version,
                 ).delete()
-                db.add(fc)
+                db.add(forecast)
 
             records_ingested += 1
 
         update_freshness_statuses(db)
-
         worker_log.status = "SUCCESS"
         worker_log.records_ingested = records_ingested
         worker_log.completed_at = datetime.now(timezone.utc)
         db.commit()
 
-        logger.info(f"Ingestion pipeline completed successfully. {records_ingested} new records committed.")
+        logger.info(
+            "Baramati ingestion completed successfully. %s new records committed.",
+            records_ingested,
+        )
         return {"status": "success", "records_ingested": records_ingested}
 
     except Exception as exc:
         db.rollback()
-        logger.error(f"Ingestion pipeline failed: {exc}", exc_info=True)
+        logger.error("Ingestion pipeline failed: %s", exc, exc_info=True)
         worker_log.status = "FAILED"
         worker_log.error_message = str(exc)
         worker_log.completed_at = datetime.now(timezone.utc)

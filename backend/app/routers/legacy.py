@@ -1,19 +1,21 @@
 from datetime import datetime, timezone
 from statistics import mean
 from typing import Dict, Any, List
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
+
+from app.config import settings
 from app.database import get_db
 from app.models import Observation
 from app.schemas import AirQualityData
 from app.ml.manager import model_manager
-from app.services.ingestion import DELHI_LOCATIONS
 
 router = APIRouter(tags=["Legacy & Compatibility"])
 
 
 def format_utc_iso(dt) -> str:
-    """Formats a datetime object to standard ISO-8601 UTC string with 'Z' suffix."""
+    """Format a datetime as ISO-8601 UTC with a Z suffix."""
     if not dt:
         return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     if dt.tzinfo is None:
@@ -23,48 +25,28 @@ def format_utc_iso(dt) -> str:
 
 @router.get("/")
 def home():
-    """Service root endpoint."""
-    return {
-        "status": "success",
-        "message": "Delhi Digital Twin API is running",
-    }
+    return {"status": "success", "message": "Baramati Digital Twin API is running"}
 
 
 @router.get("/api/test")
 def test():
-    """Service health verification endpoint."""
-    return {
-        "status": "success",
-        "message": "FastAPI backend is working",
-    }
+    return {"status": "success", "message": "FastAPI backend is working"}
 
 
 @router.get("/api/live")
 def get_live_data(db: Session = Depends(get_db)):
-    """
-    Returns the latest persistent telemetry observation for Central Delhi.
-    Deterministic: GET requests never invoke external APIs or re-run model inference.
-    """
+    """Return the newest persisted observation across the configured Baramati grid."""
     obs = (
         db.query(Observation)
-        .filter(Observation.station_name == "Central Delhi")
         .order_by(Observation.observation_timestamp.desc())
         .first()
     )
 
     if not obs:
-        # Fallback to any latest observation if Central Delhi is not yet ingested
-        obs = db.query(Observation).order_by(Observation.observation_timestamp.desc()).first()
-
-    if not obs:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="No telemetry observations available. Background ingestion pending.",
+            detail="No Baramati telemetry observations available. Background ingestion pending.",
         )
-
-    ts_str = format_utc_iso(obs.observation_timestamp)
-    ingestion_str = format_utc_iso(obs.ingestion_timestamp)
-    current_utc_str = format_utc_iso(datetime.now(timezone.utc))
 
     return {
         "status": "success",
@@ -78,9 +60,9 @@ def get_live_data(db: Session = Depends(get_db)):
         "aqi": obs.aqi,
         "aqi_status": obs.aqi_status,
         "pollutants": obs.to_pollutants_dict(),
-        "measurement_timestamp": ts_str,
-        "ingestion_timestamp": ingestion_str,
-        "server_time": current_utc_str,
+        "measurement_timestamp": format_utc_iso(obs.observation_timestamp),
+        "ingestion_timestamp": format_utc_iso(obs.ingestion_timestamp),
+        "server_time": format_utc_iso(datetime.now(timezone.utc)),
         "prediction": obs.prediction,
         "anomaly": obs.anomaly_status,
         "anomaly_status": obs.anomaly_status,
@@ -93,14 +75,10 @@ def get_live_data(db: Session = Depends(get_db)):
 
 @router.get("/api/map-data")
 def get_map_data(db: Session = Depends(get_db)):
-    """
-    Returns spatial telemetry across all monitored Delhi stations from persistent database.
-    Deterministic: All calculations (average AQI, hotspots, rankings) are performed
-    over consistent database records without live external requests.
-    """
+    """Return the latest persisted observation for each configured grid point."""
     location_results: List[Dict[str, Any]] = []
 
-    for loc in DELHI_LOCATIONS:
+    for loc in settings.MONITORING_LOCATIONS:
         obs = (
             db.query(Observation)
             .filter(Observation.station_name == loc["name"])
@@ -109,7 +87,6 @@ def get_map_data(db: Session = Depends(get_db)):
         )
 
         if obs:
-            ts_str = format_utc_iso(obs.observation_timestamp)
             location_results.append({
                 "name": obs.station_name,
                 "latitude": obs.latitude,
@@ -117,7 +94,7 @@ def get_map_data(db: Session = Depends(get_db)):
                 "aqi": obs.aqi,
                 "aqi_status": obs.aqi_status,
                 "pollutants": obs.to_pollutants_dict(),
-                "measurement_timestamp": ts_str,
+                "measurement_timestamp": format_utc_iso(obs.observation_timestamp),
                 "prediction": obs.prediction,
                 "anomaly": obs.anomaly_status,
                 "anomaly_status": obs.anomaly_status,
@@ -125,18 +102,19 @@ def get_map_data(db: Session = Depends(get_db)):
                 "anomaly_score": obs.anomaly_score,
             })
         else:
-            # Placeholder entry if station not yet ingested
             location_results.append({
                 "name": loc["name"],
                 "latitude": loc["latitude"],
                 "longitude": loc["longitude"],
                 "aqi": None,
                 "aqi_status": "Unknown",
-                "pollutants": {k: None for k in ["PM2.5", "PM10", "NO2", "SO2", "CO", "O3"]},
+                "pollutants": {
+                    key: None for key in ["PM2.5", "PM10", "NO2", "SO2", "CO", "O3"]
+                },
                 "measurement_timestamp": None,
-                "prediction": 1,
-                "anomaly": "Normal",
-                "anomaly_status": "Normal",
+                "prediction": None,
+                "anomaly": "Unknown",
+                "anomaly_status": "Unknown",
                 "is_anomaly": False,
                 "anomaly_score": None,
             })
@@ -146,7 +124,6 @@ def get_map_data(db: Session = Depends(get_db)):
     ]
     average_aqi = mean(valid_aqi_values) if valid_aqi_values else None
 
-    # Sort descending by AQI for ranking
     ranked_locations = sorted(
         location_results,
         key=lambda item: item["aqi"] if item["aqi"] is not None else -1,
@@ -156,11 +133,10 @@ def get_map_data(db: Session = Depends(get_db)):
     for rank, location in enumerate(ranked_locations, start=1):
         location["hotspot_rank"] = rank
         aqi = location["aqi"]
-
         if average_aqi is not None and average_aqi > 0 and aqi is not None:
             relative_difference = ((aqi - average_aqi) / average_aqi) * 100
             location["relative_to_average_percent"] = round(relative_difference, 1)
-            location["hotspot"] = (aqi >= average_aqi * 1.20)
+            location["hotspot"] = aqi >= average_aqi * 1.20
         else:
             location["relative_to_average_percent"] = None
             location["hotspot"] = False
@@ -182,10 +158,7 @@ def get_map_data(db: Session = Depends(get_db)):
 
 @router.post("/api/predict")
 def predict(data: AirQualityData):
-    """
-    Manual scenario simulation endpoint.
-    Applies the Isolation Forest model using the unified ModelManager singleton.
-    """
+    """Manual scenario simulation using the existing anomaly model manager."""
     pollutants = {
         "PM2.5": data.PM2_5,
         "PM10": data.PM10,
@@ -204,11 +177,10 @@ def predict(data: AirQualityData):
         )
 
     status_str = "Anomaly" if prediction == -1 else "Normal"
-
     return {
         "status": status_str,
         "prediction": prediction,
-        "is_anomaly": (prediction == -1),
+        "is_anomaly": prediction == -1,
         "anomaly_score": round(score, 4),
         "pollutants": pollutants,
     }

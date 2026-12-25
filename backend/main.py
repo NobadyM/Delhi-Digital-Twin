@@ -2,6 +2,7 @@ import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
+
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -12,58 +13,48 @@ from app.ml.manager import model_manager
 from app.services.worker import ingestion_worker
 from app.routers import legacy, observations, forecasts, anomalies, health
 
-# Configure structured logging
 logging.basicConfig(
     level=logging.INFO if not settings.DEBUG else logging.DEBUG,
     format="%(asctime)s [%(levelname)s] [%(name)s] %(message)s",
 )
-logger = logging.getLogger("delhi_twin.main")
+logger = logging.getLogger("baramati_twin.main")
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    """
-    Application lifecycle management:
-    - Creates database tables on startup.
-    - Loads AI/ML artifacts into ModelManager singleton.
-    - Launches controlled background ingestion worker.
-    - Gracefully stops background tasks on shutdown.
-    """
-    logger.info("Initializing Delhi Digital Twin backend services...")
-    # 1. Initialize persistent storage schema
+    """Initialize storage and services, then stop background work cleanly."""
+    logger.info("Initializing Baramati Digital Twin backend services...")
     Base.metadata.create_all(bind=engine)
     logger.info("Database tables verified/created successfully.")
 
-    # 2. Warm up ML model
     model_manager.load_model()
     if model_manager.is_loaded():
-        logger.info(f"Model loaded successfully (version: {model_manager.version})")
+        logger.info("Existing anomaly model loaded (version: %s)", model_manager.version)
     else:
-        logger.warning("ML model could not be loaded; heuristic fallback active.")
+        logger.warning(
+            "No trained anomaly model loaded; the existing fallback rules remain active. "
+            "Do not interpret fallback output as a Baramati-trained ML result."
+        )
 
-    # 3. Start background ingestion worker
     await ingestion_worker.start()
-
     yield
 
-    # Clean shutdown
-    logger.info("Shutting down background ingestion worker...")
+    logger.info("Shutting down Baramati Digital Twin background worker...")
     await ingestion_worker.stop()
-    logger.info("Delhi Digital Twin backend stopped.")
+    logger.info("Baramati Digital Twin backend stopped.")
 
 
 app = FastAPI(
     title=settings.APP_NAME,
     description=(
-        "Enterprise Digital Twin Backend for Delhi Urban Air Quality Monitoring. "
-        "Provides deterministic real-time telemetry, multi-horizon forecasts, "
-        "and deduplicated AI anomaly detection."
+        "Digital Twin backend for Baramati-area air-quality grid monitoring. "
+        "Provides persisted telemetry, forecasts and anomaly indicators. "
+        "The current upstream AQI value is US AQI, not CPCB India AQI."
     ),
     version=settings.APP_VERSION,
     lifespan=lifespan,
 )
 
-# CORS Middleware
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.CORS_ORIGINS,
@@ -73,13 +64,10 @@ app.add_middleware(
 )
 
 
-# Structured Request Logging & Request-ID Tracking Middleware
 @app.middleware("http")
 async def request_logging_middleware(request: Request, call_next):
     request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
     start_time = time.time()
-
-    # Pass request ID in state
     request.state.request_id = request_id
 
     try:
@@ -87,16 +75,19 @@ async def request_logging_middleware(request: Request, call_next):
         process_time = (time.time() - start_time) * 1000
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Process-Time-Ms"] = f"{process_time:.2f}"
-
         logger.info(
-            f"[{request_id[:8]}] {request.method} {request.url.path} "
-            f"status={response.status_code} duration={process_time:.1f}ms"
+            "[%s] %s %s status=%s duration=%.1fms",
+            request_id[:8],
+            request.method,
+            request.url.path,
+            response.status_code,
+            process_time,
         )
         return response
     except Exception as exc:
-        process_time = (time.time() - start_time) * 1000
         logger.error(
-            f"[{request_id[:8]}] Unhandled error for {request.method} {request.url.path}: {exc}",
+            "[%s] Unhandled error for %s %s: %s",
+            request_id[:8], request.method, request.url.path, exc,
             exc_info=True,
         )
         return JSONResponse(
@@ -110,7 +101,6 @@ async def request_logging_middleware(request: Request, call_next):
         )
 
 
-# Include Routers
 app.include_router(legacy.router)
 app.include_router(observations.router)
 app.include_router(forecasts.router)
