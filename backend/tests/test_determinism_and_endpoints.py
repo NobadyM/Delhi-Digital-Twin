@@ -67,6 +67,7 @@ def test_legacy_contracts_compatibility(client, seed_stations):
     assert all("hotspot_rank" in loc for loc in map_data["locations"])
     assert all("relative_to_average_percent" in loc for loc in map_data["locations"])
     assert all("hotspot" in loc for loc in map_data["locations"])
+    assert all(loc["prediction"] is None for loc in map_data["locations"])
 
     pred_res = client.post(
         "/api/predict",
