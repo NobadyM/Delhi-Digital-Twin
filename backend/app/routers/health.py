@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -29,8 +29,30 @@ def get_health(db: Session = Depends(get_db)):
             .first()
         )
         if latest_obs:
+            # Repeated hourly upstream measurements may be ingested successfully
+            # without creating a new Observation row. Derive measurement age
+            # independently from the latest worker-cycle timestamp.
+            observed_at = latest_obs.observation_timestamp
+            if observed_at.tzinfo is None:
+                observed_at = observed_at.replace(tzinfo=timezone.utc)
+            age = datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)
+            if age <= timedelta(minutes=settings.DELAYED_THRESHOLD_MINUTES):
+                freshness = "LIVE"
+            elif age <= timedelta(minutes=settings.STALE_THRESHOLD_MINUTES):
+                freshness = "DELAYED"
+            else:
+                freshness = "STALE"
+
+        latest_worker = (
+            db.query(WorkerLog)
+            .filter(WorkerLog.job_name == "open_meteo_ingestion")
+            .order_by(WorkerLog.started_at.desc())
+            .first()
+        )
+        if latest_worker:
+            last_obs_time = latest_worker.completed_at or latest_worker.started_at
+        elif latest_obs:
             last_obs_time = latest_obs.ingestion_timestamp
-            freshness = latest_obs.freshness_status
         station_count = db.query(Observation.station_name).distinct().count()
     except Exception:
         db_ok = False
@@ -38,7 +60,7 @@ def get_health(db: Session = Depends(get_db)):
     # A working database/ingestion service is operational even while experimental
     # ML remains disabled. The model endpoint reports ML readiness separately.
     return HealthResponse(
-        status="healthy" if db_ok and ingestion_worker._running else "degraded",
+        status="healthy" if db_ok and ingestion_worker._running and (not latest_worker or latest_worker.status == "SUCCESS") else "degraded",
         database_connected=db_ok,
         active_stations_count=station_count,
         last_ingestion_timestamp=last_obs_time,
