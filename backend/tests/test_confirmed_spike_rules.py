@@ -97,3 +97,14 @@ def test_suspicious_previous_observation_does_not_confirm_spike():
     assert not _previous_observation_confirms(
         FakeDB(previous), current, {"pm25": 250.0}
     )
+
+def test_only_pollutants_confirmed_twice_are_included_in_alert():
+    current = observation(pm25=250, pm10=450)
+    previous = observation(
+        pm25=240,
+        pm10=100,
+        observation_timestamp=current.observation_timestamp - timedelta(hours=1),
+    )
+    assert _confirmed_parameters(
+        FakeDB(previous), current, {"pm25": 250.0, "pm10": 450.0}
+    ) == ["pm25"]
