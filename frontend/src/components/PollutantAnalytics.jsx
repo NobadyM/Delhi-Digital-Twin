@@ -151,7 +151,7 @@ export default function PollutantAnalytics({ pollutants = {}, locations = [] }) 
             onClick={() => setActiveTab("zones")}
           >
             <Layers className="w-3.5 h-3.5" />
-            9-Zone AQI Comparison
+            Baramati Grid AQI Comparison
           </button>
         </div>
       </div>
@@ -164,7 +164,7 @@ export default function PollutantAnalytics({ pollutants = {}, locations = [] }) 
                 Atmospheric Concentrations relative to Safe Threshold Limits
               </span>
               <span className="font-mono text-xs text-cyan-400">
-                Source: Central Delhi Open-Meteo Sensor Stream
+                Source: Open-Meteo Air Quality API · Baramati grid estimates
               </span>
             </div>
 
@@ -193,7 +193,7 @@ export default function PollutantAnalytics({ pollutants = {}, locations = [] }) 
           <div className="chart-wrapper">
             <div className="chart-meta-header">
               <span className="font-mono text-xs text-slate-400">
-                Delhi Zones Ranked by Air Quality Index (Highest to Lowest)
+                Baramati grid points ranked by US AQI (highest to lowest)
               </span>
               <span className="font-mono text-xs text-amber-400">
                 Color Keys: 🔴 Anomaly • 🟠 Hotspot • 🟢 Nominal
