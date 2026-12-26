@@ -66,7 +66,7 @@ export default function AlertNotificationBanner({
           </strong>{" "}
           <span>
             {anomalyLocations.length > 0
-              ? `A configured anomaly detector flagged particulate concentrations in ${anomalyLocations
+              ? `A confirmed rule-based particulate spike was detected at ${anomalyLocations
                   .map((l) => l.name)
                   .join(", ")}.`
               : `Spatial hotspots detected exceeding +20% urban baseline in ${hotspotLocations
