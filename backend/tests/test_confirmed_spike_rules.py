@@ -59,9 +59,9 @@ def test_spike_requires_same_pollutant_in_previous_observation():
         pm10=50,
         observation_timestamp=current.observation_timestamp - timedelta(hours=1),
     )
-    assert _previous_observation_confirms(
+    assert _confirmed_parameters(
         FakeDB(previous), current, {"pm25": 250.0}
-    )
+    ) == ["pm25"]
 
 
 def test_different_previous_pollutant_does_not_confirm_spike():
@@ -71,9 +71,9 @@ def test_different_previous_pollutant_does_not_confirm_spike():
         pm10=450,
         observation_timestamp=current.observation_timestamp - timedelta(hours=1),
     )
-    assert not _previous_observation_confirms(
+    assert _confirmed_parameters(
         FakeDB(previous), current, {"pm25": 250.0}
-    )
+    ) == []
 
 
 def test_old_previous_observation_does_not_confirm_spike():
@@ -82,7 +82,7 @@ def test_old_previous_observation_does_not_confirm_spike():
         pm25=240,
         observation_timestamp=current.observation_timestamp - timedelta(hours=3),
     )
-    assert not _previous_observation_confirms(
+    assert not _confirmed_parameters(
         FakeDB(previous), current, {"pm25": 250.0}
     )
 
@@ -94,7 +94,7 @@ def test_suspicious_previous_observation_does_not_confirm_spike():
         quality_status="SUSPICIOUS",
         observation_timestamp=current.observation_timestamp - timedelta(hours=1),
     )
-    assert not _previous_observation_confirms(
+    assert not _confirmed_parameters(
         FakeDB(previous), current, {"pm25": 250.0}
     )
 
