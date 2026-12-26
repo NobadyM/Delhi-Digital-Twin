@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 from app.services.anomaly_service import (
     _exceeded_parameters,
-    _previous_observation_confirms,
+    _confirmed_parameters,
 )
 
 
