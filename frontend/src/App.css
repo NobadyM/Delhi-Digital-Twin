@@ -1950,3 +1950,50 @@
     gap: 8px;
   }
 }
+
+/* Experimental ML pilot panel - shadow-only inference */
+.pilot-panel {
+  margin: 0 0 24px;
+  padding: 20px;
+  background: var(--bg-secondary);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-lg);
+}
+.pilot-panel-heading, .pilot-panel-title-wrap, .pilot-panel-footnote {
+  display: flex;
+  align-items: center;
+}
+.pilot-panel-heading { justify-content: space-between; gap: 14px; margin-bottom: 16px; }
+.pilot-panel-title-wrap { gap: 12px; }
+.pilot-panel-icon {
+  width: 40px; height: 40px; display: grid; place-items: center;
+  color: var(--accent-primary); background: rgba(0, 200, 255, 0.1);
+  border: 1px solid var(--border-accent); border-radius: var(--radius-md);
+}
+.pilot-panel-title-wrap h2 { margin: 0; color: var(--text-primary); font-size: 15px; font-weight: 750; }
+.pilot-panel-title-wrap p { margin: 3px 0 0; color: var(--text-muted); font-size: 11px; }
+.pilot-mode-badge {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 9px;
+  color: #67D9F5; background: rgba(0, 200, 255, 0.08);
+  border: 1px solid rgba(0, 200, 255, 0.25); border-radius: 999px;
+  font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace; white-space: nowrap;
+}
+.pilot-results-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.pilot-result-card {
+  min-width: 0; display: flex; flex-direction: column; gap: 7px; padding: 14px;
+  background: var(--bg-panel); border: 1px solid var(--border-subtle); border-radius: var(--radius-md);
+}
+.pilot-result-label { color: var(--text-muted); font: 700 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .5px; }
+.pilot-result-card strong { color: var(--text-primary); font-size: 14px; }
+.pilot-result-card strong.pilot-clear { color: #32D583; }
+.pilot-result-card strong.pilot-flagged { color: #FFB547; }
+.pilot-result-detail, .pilot-message { color: var(--text-secondary); font-size: 11px; line-height: 1.5; overflow-wrap: anywhere; }
+.pilot-message { margin: 8px 0 14px; }
+.pilot-message-warning { color: #FFB547; }
+.pilot-panel-footnote { gap: 7px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--border-subtle); color: var(--text-muted); font-size: 10.5px; line-height: 1.5; }
+.pilot-panel-footnote svg { flex: 0 0 auto; color: #32D583; }
+@media (max-width: 600px) {
+  .pilot-panel { padding: 15px; }
+  .pilot-results-grid { grid-template-columns: 1fr; }
+  .pilot-panel-heading { align-items: flex-start; flex-direction: column; }
+}
