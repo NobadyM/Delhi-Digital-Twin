@@ -62,7 +62,7 @@ export default function AlertNotificationBanner({
 
         <div className="alert-banner-text">
           <strong className="text-white">
-            {anomalyLocations.length > 0 ? "URBAN ANOMALY ADVISORY:" : "HOTSPOT ALERT:"}
+            {anomalyLocations.length > 0 ? "CONFIRMED PARTICULATE SPIKE:" : "HOTSPOT ALERT:"}
           </strong>{" "}
           <span>
             {anomalyLocations.length > 0
