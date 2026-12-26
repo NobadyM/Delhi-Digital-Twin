@@ -22,16 +22,22 @@ def format_utc_iso(dt) -> str:
         dt = dt.replace(tzinfo=timezone.utc)
     return dt.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
-def observation_is_current(obs) -> bool:
-    """Compute freshness at response time so a failed worker cannot leave stale alerts live."""
+def observation_freshness(obs) -> str:
+    """Apply consistent LIVE/DELAYED/STALE thresholds to telemetry endpoints."""
     timestamp = obs.observation_timestamp
     if timestamp.tzinfo is None:
         timestamp = timestamp.replace(tzinfo=timezone.utc)
     age = datetime.now(timezone.utc) - timestamp.astimezone(timezone.utc)
-    return (
-        obs.freshness_status == "LIVE"
-        and timedelta(minutes=-5) <= age <= timedelta(minutes=settings.STALE_THRESHOLD_MINUTES)
-    )
+    if age < timedelta(minutes=-5) or age > timedelta(minutes=settings.STALE_THRESHOLD_MINUTES):
+        return "STALE"
+    if age <= timedelta(minutes=settings.DELAYED_THRESHOLD_MINUTES):
+        return "LIVE"
+    return "DELAYED"
+
+
+def observation_is_current(obs) -> bool:
+    """Only fresh LIVE observations may contribute to current anomaly state."""
+    return obs.freshness_status == "LIVE" and observation_freshness(obs) == "LIVE"
 
 
 @router.get("/")
@@ -60,6 +66,7 @@ def get_live_data(db: Session = Depends(get_db)):
         )
 
     current_live = observation_is_current(obs)
+    freshness = observation_freshness(obs)
     return {
         "status": "success",
         "source": obs.data_source,
@@ -80,7 +87,7 @@ def get_live_data(db: Session = Depends(get_db)):
         "is_anomaly": bool(obs.is_anomaly and current_live),
         "anomaly_score": obs.anomaly_score if current_live else None,
         "quality_status": obs.quality_status,
-        "freshness_status": "LIVE" if current_live else "STALE",
+        "freshness_status": freshness,
     }
 
 
@@ -99,6 +106,7 @@ def get_map_data(db: Session = Depends(get_db)):
 
         if obs:
             current_live = observation_is_current(obs)
+            freshness = observation_freshness(obs)
             location_results.append({
                 "name": obs.station_name,
                 "latitude": obs.latitude,
@@ -107,12 +115,12 @@ def get_map_data(db: Session = Depends(get_db)):
                 "aqi_status": obs.aqi_status,
                 "pollutants": obs.to_pollutants_dict(),
                 "measurement_timestamp": format_utc_iso(obs.observation_timestamp),
-                "prediction": obs.prediction,
+                "prediction": None,  # Legacy persisted values are not validated model predictions.
                 "anomaly": obs.anomaly_status if current_live else "Unknown",
                 "anomaly_status": obs.anomaly_status if current_live else "Unknown",
                 "is_anomaly": bool(obs.is_anomaly and current_live),
                 "anomaly_score": obs.anomaly_score if current_live else None,
-                "freshness_status": "LIVE" if current_live else "STALE",
+                "freshness_status": freshness,
             })
         else:
             location_results.append({
