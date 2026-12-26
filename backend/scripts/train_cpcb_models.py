@@ -102,7 +102,21 @@ def split_train_validation(frame):
         if cut >= SEQ_LEN and len(group)-cut >= SEQ_LEN:
             train_parts.append(group.iloc[:cut])
             val_parts.append(group.iloc[cut:])
+    if not train_parts or not val_parts:
+        raise RuntimeError("Insufficient station history for leave-one-city-out training/validation")
     return pd.concat(train_parts, ignore_index=True), pd.concat(val_parts, ignore_index=True)
+
+
+def fit_ocsvm(frame, max_samples):
+    """Fit RBF One-Class SVM on a deterministic training-only sample for bounded runtime."""
+    sample = frame[FEATURES]
+    if len(sample) > max_samples:
+        sample = sample.sample(n=max_samples, random_state=SEED)
+    pipeline = Pipeline([
+        ("scaler", StandardScaler()),
+        ("model", OneClassSVM(kernel="rbf", gamma="scale", nu=.01, cache_size=1024))
+    ]).fit(sample)
+    return pipeline, int(len(sample))
 
 
 def main():
@@ -110,7 +124,11 @@ def main():
     parser.add_argument("--workbook", required=True)
     parser.add_argument("--output-dir", default="artifacts/baramati_cpcb_pilot")
     parser.add_argument("--epochs", type=int, default=6)
+    parser.add_argument("--ocsvm-max-train-samples", type=int, default=8000,
+                        help="Deterministic cap for RBF One-Class SVM training rows")
     args = parser.parse_args()
+    if args.epochs < 1 or args.ocsvm_max_train_samples < 100:
+        parser.error("--epochs must be positive and --ocsvm-max-train-samples at least 100")
     random.seed(SEED); np.random.seed(SEED); torch.manual_seed(SEED)
     torch.set_num_threads(4)
 
@@ -123,6 +141,10 @@ def main():
     data[FEATURES] = data[FEATURES].apply(pd.to_numeric, errors="coerce")
     data = data.replace([np.inf, -np.inf], np.nan).dropna(subset=required[:-1])
     data = data.loc[(data[FEATURES] >= 0).all(axis=1)].sort_values(["City","Station","timestamp"])
+    if data.duplicated(["City", "Station", "timestamp"]).any():
+        raise ValueError("Duplicate City/Station/timestamp rows found; resolve duplicates before training")
+    if data.empty:
+        raise ValueError("No complete, valid hourly rows remain after preprocessing")
     parts = temporal_split(data)
 
     # Final chronological holdout experiment.
@@ -133,10 +155,7 @@ def main():
     if min(map(len, (train_seq, val_seq, test_seq))) == 0:
         raise RuntimeError("Insufficient uninterrupted 24-hour sequences in a split")
 
-    ocsvm = Pipeline([
-        ("scaler", StandardScaler()),
-        ("model", OneClassSVM(kernel="rbf", gamma="scale", nu=.01, cache_size=1024))
-    ]).fit(parts["train"][FEATURES])
+    ocsvm, ocsvm_train_rows = fit_ocsvm(parts["train"], args.ocsvm_max_train_samples)
     oc_val = ocsvm.decision_function(parts["validation"][FEATURES]).ravel()
     oc_test = ocsvm.decision_function(parts["test"][FEATURES]).ravel()
     oc_threshold = float(np.quantile(oc_val, .01))
@@ -151,10 +170,7 @@ def main():
         source, target = data[data.City != city], data[data.City == city]
         fold_train, fold_val = split_train_validation(source)
         fold_scaler = StandardScaler().fit(fold_train[FEATURES])
-        fold_ocsvm = Pipeline([
-            ("scaler", StandardScaler()),
-            ("model", OneClassSVM(kernel="rbf", gamma="scale", nu=.01, cache_size=1024))
-        ]).fit(fold_train[FEATURES])
+        fold_ocsvm, fold_ocsvm_train_rows = fit_ocsvm(fold_train, args.ocsvm_max_train_samples)
         oc_val_scores = fold_ocsvm.decision_function(fold_val[FEATURES]).ravel()
         oc_target_scores = fold_ocsvm.decision_function(target[FEATURES]).ravel()
         fold_ae, fold_ae_val = fit_ae(
@@ -165,6 +181,7 @@ def main():
         target_ae = score_ae(fold_ae, build_sequences(target, fold_scaler))
         city_folds[city] = {
             "heldout_rows": int(len(target)),
+            "ocsvm_training_rows": fold_ocsvm_train_rows,
             "ocsvm_flagged_fraction": float(np.mean(oc_target_scores < np.quantile(oc_val_scores,.01))),
             "lstm_ae_flagged_fraction": float(np.mean(target_ae > np.quantile(fold_ae_val,.99))),
             "lstm_ae_windows": int(len(target_ae))
@@ -185,6 +202,8 @@ def main():
         "split_rows": {key:int(len(value)) for key,value in parts.items()},
         "sequence_counts": {"train":len(train_seq),"validation":len(val_seq),"test":len(test_seq)},
         "one_class_svm": {"validation_p01_threshold":oc_threshold,
+            "training_rows":ocsvm_train_rows,
+            "training_row_cap":args.ocsvm_max_train_samples,
             "test_flagged_fraction":float(np.mean(oc_test < oc_threshold))},
         "lstm_autoencoder": {"epochs":args.epochs,"validation_p99_threshold":ae_threshold,
             "test_flagged_fraction":float(np.mean(ae_test > ae_threshold))},
