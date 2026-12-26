@@ -56,7 +56,7 @@ def get_model_status():
         model_name="Baramati Air Quality Anomaly Detection",
         version=model_manager.version,
         algorithm=(
-            "Experimental CPCB pilot artifacts are not enabled for production alerts"
+            "Isolation Forest is disabled; experimental CPCB pilot artifacts are not enabled for production alerts"
             if not model_manager.is_loaded()
             else "Configured anomaly model"
         ),
