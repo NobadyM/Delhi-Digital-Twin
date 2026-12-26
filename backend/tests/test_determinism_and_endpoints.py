@@ -89,4 +89,4 @@ def test_health_and_model_status_endpoints(client, seed_stations):
     status_data = status.json()
     assert "Isolation Forest" in status_data["algorithm"]
     assert status_data["is_loaded"] is False
-    assert status_data["features"] == ["PM2.5", "PM10", "NO2", "SO2", "CO", "O3"]
+    assert status_data["features"] == ["PM2.5", "PM10", "NO2", "CO", "OZONE"]
