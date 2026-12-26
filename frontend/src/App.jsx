@@ -10,6 +10,7 @@ import Header from "./components/Header";
 import Sidebar from "./components/Sidebar";
 import AlertNotificationBanner from "./components/AlertNotificationBanner";
 import KpiMetrics from "./components/KpiMetrics";
+import PilotModelPanel from "./components/PilotModelPanel";
 import DigitalTwinMap from "./components/DigitalTwinMap";
 import LocationDetailDrawer from "./components/LocationDetailDrawer";
 import PollutantGrid from "./components/PollutantGrid";
@@ -198,6 +199,9 @@ export default function App() {
             locations={allLocations}
             liveData={liveData}
           />
+
+          {/* Experimental model inference is isolated from production alerts */}
+          <PilotModelPanel pollutants={currentPollutants} />
 
           {/* Primary Geospatial Digital Twin Map */}
           <div id="map-section">
