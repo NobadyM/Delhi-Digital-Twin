@@ -104,7 +104,7 @@ export default function KpiMetrics({ averageAqi, locations = [], liveData }) {
               isCityAnomaly ? "badge-critical" : "badge-success"
             }`}
           >
-            {isCityAnomaly ? "ALERT" : "NOMINAL"}
+            {isCityAnomaly ? "ALERT" : locations.some((l) => l.anomaly_status === "Unknown") ? "NOT VALIDATED" : "NOMINAL"}
           </span>
         </div>
 

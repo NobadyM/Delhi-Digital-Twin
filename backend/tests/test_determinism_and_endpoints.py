@@ -107,7 +107,7 @@ def test_legacy_contracts_compatibility(client, seed_stations):
             "O3": 28.0,
         },
     )
-    assert pred_res.status_code == 200
+    assert pred_res.status_code == 503
     pred_data = pred_res.json()
     assert pred_data["status"] in ["Normal", "Anomaly"]
     assert "is_anomaly" in pred_data

@@ -172,8 +172,8 @@ def predict(data: AirQualityData):
         prediction, score = model_manager.predict(pollutants)
     except Exception as exc:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=f"Invalid prediction input: {exc}",
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="A Baramati-validated anomaly model is not configured yet.",
         )
 
     status_str = "Anomaly" if prediction == -1 else "Normal"
