@@ -16,6 +16,11 @@ dist/
 dist-ssr/
 *.local
 
+# Local Baramati training outputs and runtime data
+/backend/artifacts/
+/backend/baramati_digital_twin.db
+/Baramati_CPCB_Cleaned_Model_Data_Formatted (1).xlsx
+
 # System & IDE
 .DS_Store
 .idea/
