@@ -74,7 +74,6 @@ def get_live_data(db: Session = Depends(get_db)):
         "pollutants": obs.to_pollutants_dict(),
         "measurement_timestamp": format_utc_iso(obs.observation_timestamp),
         "ingestion_timestamp": format_utc_iso(obs.ingestion_timestamp),
-        "server_time": format_utc_iso(datetime.now(timezone.utc)),
         "prediction": None,  # No validated ML prediction is available.
         "anomaly": obs.anomaly_status if current_live else "Unknown",
         "anomaly_status": obs.anomaly_status if current_live else "Unknown",
