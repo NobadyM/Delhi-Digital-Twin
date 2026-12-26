@@ -50,3 +50,19 @@ export async function predictAnomaly(payload){
  if(!response.ok)throw new Error("Baramati-validated anomaly model is not available yet.");
  return response.json();
 }
+
+
+export async function scorePilot(pollutants) {
+ const response=await fetch(`${API_BASE_URL}/api/ml/pilot/score`,{
+  method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({pollutants}),
+  signal:AbortSignal.timeout(10000),
+ });
+ if(!response.ok){
+  let detail=`Pilot API HTTP ${response.status}`;
+  try{const body=await response.json();detail=body.detail||detail;}catch{}
+  throw new Error(typeof detail==="string"?detail:"Pilot scoring request failed");
+ }
+ return response.json();
+}
