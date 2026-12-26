@@ -8,7 +8,7 @@ def test_repeated_get_does_not_create_observations(client, seed_stations, db_ses
     Refreshing the frontend must not alter database records.
     """
     initial_count = db_session.query(Observation).count()
-    assert initial_count == 9
+    assert initial_count == 5
 
     # Call /api/live 5 times
     for _ in range(5):
@@ -44,7 +44,7 @@ def test_repeated_forecast_requests_return_stored_forecast(client, seed_stations
     # Seed forecasts for Central Delhi
     central_obs = (
         db_session.query(Observation)
-        .filter(Observation.station_name == "Central Delhi")
+        .filter(Observation.station_name == "Baramati Central")
         .first()
     )
     forecasts = generate_forecasts_for_observation(central_obs)
@@ -88,8 +88,8 @@ def test_legacy_contracts_compatibility(client, seed_stations):
     map_data = map_res.json()
     assert map_data["status"] == "success"
     assert "average_aqi" in map_data
-    assert map_data["monitored_locations"] == 9
-    assert len(map_data["locations"]) == 9
+    assert map_data["monitored_locations"] == 5
+    assert len(map_data["locations"]) == 5
     loc0 = map_data["locations"][0]
     assert "hotspot_rank" in loc0
     assert "relative_to_average_percent" in loc0

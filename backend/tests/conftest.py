@@ -7,7 +7,8 @@ from fastapi.testclient import TestClient
 
 from app.database import Base, get_db
 from app.models import Observation, Forecast, AnomalyEvent
-from app.services.ingestion import DELHI_LOCATIONS
+from app.config import settings
+MONITORING_LOCATIONS = settings.MONITORING_LOCATIONS
 from main import app
 
 # In-memory SQLite for test isolation
@@ -57,12 +58,12 @@ def client(db_session):
 
 @pytest.fixture
 def seed_stations(db_session):
-    """Populates initial valid observations for all 9 Delhi stations."""
+    """Populates initial valid observations for all configured Baramati monitoring points."""
     now = datetime.now(timezone.utc)
     records = []
-    base_aqis = [163, 215, 120, 185, 170, 195, 210, 145, 130]
+    base_aqis = [63, 75, 88, 92, 105]
 
-    for loc, aqi in zip(DELHI_LOCATIONS, base_aqis):
+    for loc, aqi in zip(MONITORING_LOCATIONS, base_aqis):
         obs = Observation(
             station_name=loc["name"],
             latitude=loc["latitude"],
@@ -94,10 +95,10 @@ def seed_stations(db_session):
 
 @pytest.fixture
 def mock_open_meteo_payload():
-    """Returns a realistic mock response for all 9 Delhi stations."""
+    """Returns a realistic mock response for all configured Baramati monitoring points."""
     now_str = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:00")
     items = []
-    for loc in DELHI_LOCATIONS:
+    for loc in MONITORING_LOCATIONS:
         items.append({
             "latitude": loc["latitude"],
             "longitude": loc["longitude"],

@@ -24,6 +24,7 @@ class Settings(BaseSettings):
  STALE_THRESHOLD_MINUTES: int = 120
  DELAYED_THRESHOLD_MINUTES: int = 30
  MONITORING_LOCATIONS: List[Dict[str, Any]] = DEFAULT_MONITORING_LOCATIONS
+ ADMIN_API_KEY: str = ""
  MODEL_ENABLED: bool = False
  MODEL_PATH: Path = BASE_DIR / "model" / "isolation_forest.pkl"
  MODEL_VERSION: str = "not_trained_for_baramati"

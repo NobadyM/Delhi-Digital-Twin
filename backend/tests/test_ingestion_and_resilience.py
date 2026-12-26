@@ -7,7 +7,7 @@ from app.services.ingestion import (
     run_ingestion_pipeline,
     validate_and_normalize_measurement,
     update_freshness_statuses,
-    DELHI_LOCATIONS,
+    MONITORING_LOCATIONS,
 )
 from app.services.anomaly_service import evaluate_and_persist_anomaly
 
@@ -19,15 +19,15 @@ def test_ingestion_persists_valid_observations(db_session, mock_open_meteo_paylo
     with patch("app.services.ingestion.fetch_open_meteo_data", return_value=mock_open_meteo_payload):
         res = run_ingestion_pipeline(db_session)
         assert res["status"] == "success"
-        assert res["records_ingested"] == len(DELHI_LOCATIONS)
+        assert res["records_ingested"] == len(MONITORING_LOCATIONS)
 
     # Check database counts
     obs_count = db_session.query(Observation).count()
-    assert obs_count == 9
+    assert obs_count == 5
 
     # Check forecast count (4 horizons per station = 36)
     fc_count = db_session.query(Forecast).count()
-    assert fc_count == 36
+    assert fc_count == 20
 
 
 def test_duplicate_records_not_processed_twice(db_session, mock_open_meteo_payload):
@@ -102,9 +102,9 @@ def test_anomaly_events_deduplicated(db_session):
     now = datetime.now(timezone.utc)
     # Severe spike observation that triggers anomaly
     obs = Observation(
-        station_name="North Delhi",
-        latitude=28.7041,
-        longitude=77.1025,
+        station_name="Baramati Central",
+        latitude=18.1758,
+        longitude=74.6038,
         observation_timestamp=now,
         ingestion_timestamp=now,
         pm25=350.0,
@@ -143,9 +143,9 @@ def test_stale_data_state_calculated_correctly(db_session):
     # Observation older than 3 hours (threshold is 120 minutes)
     old_time = datetime.now(timezone.utc) - timedelta(hours=3)
     obs = Observation(
-        station_name="South Delhi",
-        latitude=28.5244,
-        longitude=77.1855,
+        station_name="Baramati MIDC",
+        latitude=18.1970,
+        longitude=74.6145,
         observation_timestamp=old_time,
         ingestion_timestamp=old_time,
         pm25=50.0,
