@@ -126,6 +126,7 @@ def get_map_data(db: Session = Depends(get_db)):
                     key: None for key in ["PM2.5", "PM10", "NO2", "SO2", "CO", "O3"]
                 },
                 "measurement_timestamp": None,
+                "freshness_status": "UNAVAILABLE",
                 "prediction": None,
                 "anomaly": "Unknown",
                 "anomaly_status": "Unknown",
