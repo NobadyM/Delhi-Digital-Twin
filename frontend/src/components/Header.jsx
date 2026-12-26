@@ -81,7 +81,7 @@ export default function Header({
       {/* Right Controls */}
       <div className="header-controls">
         {/* Connection status badge */}
-        <div className={`status-pill ${isFallback || freshnessStatus === "STALE" || freshnessStatus === "UNKNOWN" ? "status-fallback" : "status-live"}`}>
+        <div className={`status-pill ${isFallback || freshnessStatus !== "LIVE" ? "status-fallback" : "status-live"}`}>
           <span className="status-ping" />
           {isFallback ? (
             <>
