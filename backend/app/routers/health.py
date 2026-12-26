@@ -66,7 +66,7 @@ def get_model_status():
     return ModelStatusResponse(
         model_name="Air Quality Anomaly Detector",
         version=model_manager.version,
-        algorithm="Isolation Forest (scikit-learn)",
+        algorithm="Isolation Forest (disabled until Baramati validation)" if not model_manager.is_loaded() else "Configured anomaly model",
         features=model_manager.features,
         is_loaded=model_manager.is_loaded(),
         contamination=contamination,
@@ -80,7 +80,7 @@ async def trigger_ingestion(x_admin_key: str = Header(None)):
     Administrative endpoint to trigger controlled data ingestion and forecast cycle.
     Protected by token check in production.
     """
-    if settings.ENVIRONMENT == "production" and x_admin_key != "delhi-digital-twin-secure-key":
+    if settings.ENVIRONMENT == "production" and not settings.ADMIN_API_KEY or x_admin_key != settings.ADMIN_API_KEY:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid or missing administration key",

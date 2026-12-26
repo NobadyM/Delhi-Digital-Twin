@@ -55,7 +55,7 @@ export default function KpiMetrics({ averageAqi, locations = [], liveData }) {
           <div className="kpi-icon-wrap" style={{ color: aqiInfo.color }}>
             <Wind className="w-5 h-5" />
           </div>
-          <span className="kpi-label">DELHI CITY-WIDE AVERAGE AQI</span>
+          <span className="kpi-label">BARAMATI GRID AVERAGE (US AQI)</span>
           <span
             className="kpi-badge font-mono"
             style={{
@@ -98,7 +98,7 @@ export default function KpiMetrics({ averageAqi, locations = [], liveData }) {
           <div className="kpi-icon-wrap text-cyan-400">
             <ShieldAlert className="w-5 h-5" />
           </div>
-          <span className="kpi-label">AI ANOMALY PIPELINE</span>
+          <span className="kpi-label">ANOMALY DETECTION STATUS</span>
           <span
             className={`kpi-badge font-mono ${
               isCityAnomaly ? "badge-critical" : "badge-success"
@@ -121,12 +121,12 @@ export default function KpiMetrics({ averageAqi, locations = [], liveData }) {
           <p className="kpi-card-desc">
             {anomaliesCount > 0
               ? `${anomaliesCount} zone(s) deviate >1σ from urban baseline distribution`
-              : "All sensor distributions match expected seasonal baseline"}
+              : "No validated Baramati ML model is currently active"}
           </p>
         </div>
 
         <div className="kpi-card-footer">
-          <span className="kpi-meta-tag font-mono">Model: Isolation Forest</span>
+          <span className="kpi-meta-tag font-mono">Model: Baramati training pending</span>
           <span className="kpi-meta-tag font-mono">Method: Adaptive σ-Cut</span>
         </div>
       </div>
@@ -171,7 +171,7 @@ export default function KpiMetrics({ averageAqi, locations = [], liveData }) {
             <Radio className="w-5 h-5" />
           </div>
           <span className="kpi-label">SENSOR GRID NETWORK</span>
-          <span className="kpi-badge badge-info font-mono">100% ONLINE</span>
+          <span className="kpi-badge badge-info font-mono">LIVE SOURCE STATUS</span>
         </div>
 
         <div className="kpi-card-body">
@@ -180,13 +180,13 @@ export default function KpiMetrics({ averageAqi, locations = [], liveData }) {
             <span className="text-sm font-sans font-normal text-slate-400"> Nodes Active</span>
           </div>
           <p className="kpi-card-desc">
-            Live Open-Meteo European Meteorological Satellite & CPCB ground telemetry
+            Open-Meteo modelled grid estimates; not CPCB station measurements
           </p>
         </div>
 
         <div className="kpi-card-footer">
           <span className="kpi-meta-tag font-mono">Cadence: 60s Stream</span>
-          <span className="kpi-meta-tag font-mono">Coverage: NCR Zone</span>
+          <span className="kpi-meta-tag font-mono">Coverage: Baramati grid</span>
         </div>
       </div>
     </section>

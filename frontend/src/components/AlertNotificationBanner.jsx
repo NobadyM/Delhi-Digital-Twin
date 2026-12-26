@@ -26,7 +26,7 @@ export default function AlertNotificationBanner({
           </div>
           <div className="alert-banner-text">
             <strong className="text-white">TELEMETRY STREAM NOTICE:</strong>{" "}
-            <span>Backend link timed out ({apiError}). Synchronized with calibrated Delhi NCR baseline cache.</span>
+            <span>Backend link timed out ({apiError}). No live telemetry is available. No cached readings are being substituted.</span>
           </div>
           <div className="alert-banner-actions">
             <button
@@ -66,7 +66,7 @@ export default function AlertNotificationBanner({
           </strong>{" "}
           <span>
             {anomalyLocations.length > 0
-              ? `Isolation Forest detected anomalous particulate concentrations in ${anomalyLocations
+              ? `A configured anomaly detector flagged particulate concentrations in ${anomalyLocations
                   .map((l) => l.name)
                   .join(", ")}.`
               : `Spatial hotspots detected exceeding +20% urban baseline in ${hotspotLocations

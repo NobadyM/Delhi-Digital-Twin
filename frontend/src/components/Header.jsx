@@ -47,7 +47,7 @@ export default function Header({
         </div>
         <div className="brand-titles">
           <div className="brand-main-title">
-            <span>DELHI DIGITAL TWIN</span>
+            <span>BARAMATI DIGITAL TWIN</span>
             <span className="brand-tag">v2.0 COMMAND</span>
           </div>
           <p className="brand-subtitle">
@@ -62,7 +62,7 @@ export default function Header({
         <input
           type="text"
           className="search-input"
-          placeholder="Search Delhi zones (e.g., North, Central, East)..."
+          placeholder="Search Baramati monitoring zones..."
           value={searchQuery}
           onChange={(e) => onSearchChange(e.target.value)}
         />
@@ -85,7 +85,7 @@ export default function Header({
           {isFallback ? (
             <>
               <WifiOff className="w-3.5 h-3.5 text-amber-400" />
-              <span>CACHED BASELINE</span>
+              <span>SOURCE UNAVAILABLE</span>
             </>
           ) : (
             <>
@@ -124,7 +124,7 @@ export default function Header({
         <button
           className="btn-header btn-simulator"
           onClick={onOpenSimulator}
-          title="Run What-If ML prediction on Isolation Forest"
+          title="What-If simulation (model validation pending)"
         >
           <Sparkles className="btn-icon text-cyan-400" />
           <span className="btn-label">What-If Simulator</span>

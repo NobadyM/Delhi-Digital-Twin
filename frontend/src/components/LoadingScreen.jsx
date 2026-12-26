@@ -1,6 +1,6 @@
 import { ShieldCheck, Database, Radio } from "lucide-react";
 
-export default function LoadingScreen({ message = "Initializing Delhi Digital Twin Telemetry..." }) {
+export default function LoadingScreen({ message = "Initializing Baramati Digital Twin Telemetry..." }) {
   return (
     <div className="fixed inset-0 z-50 flex flex-col items-center justify-center loading-screen-container">
       <div className="loading-grid-overlay" />
@@ -16,7 +16,7 @@ export default function LoadingScreen({ message = "Initializing Delhi Digital Tw
         </div>
 
         <div className="loading-text-group">
-          <h2 className="loading-title">DELHI DIGITAL TWIN</h2>
+          <h2 className="loading-title">BARAMATI DIGITAL TWIN</h2>
           <p className="loading-subtitle">URBAN AIR QUALITY INTELLIGENCE</p>
           <div className="loading-bar-track">
             <div className="loading-bar-progress" />
@@ -31,11 +31,11 @@ export default function LoadingScreen({ message = "Initializing Delhi Digital Tw
           </div>
           <div className="step-item active">
             <Database className="w-3.5 h-3.5" />
-            <span>9 Spatial Monitoring Nodes</span>
+            <span>5 Approximate Monitoring Grid Points</span>
           </div>
           <div className="step-item active">
             <ShieldCheck className="w-3.5 h-3.5" />
-            <span>Isolation Forest ML Pipeline</span>
+            <span>Anomaly Model: Training pending</span>
           </div>
         </div>
       </div>

@@ -78,7 +78,7 @@ export default function DigitalTwinMap({
     }
   };
 
-  const centerCoords = [28.6139, 77.2090]; // Central Delhi
+  const centerCoords = [18.1758, 74.6038]; // Baramati Central
 
   return (
     <div
@@ -90,7 +90,7 @@ export default function DigitalTwinMap({
         <div className="map-toolbar-left">
           <div className="map-title-chip">
             <Compass className="w-4 h-4 text-cyan-400 animate-spin-slow" />
-            <span className="font-semibold text-white">DELHI GEOSPATIAL AIR TWIN</span>
+            <span className="font-semibold text-white">BARAMATI GEOSPATIAL AIR TWIN</span>
             <span className="map-counter font-mono">{filteredLocations.length} Nodes</span>
           </div>
 
@@ -216,7 +216,7 @@ export default function DigitalTwinMap({
               markerColor = "#FF5263"; // red
             } else if (isHotspot) {
               markerColor = "#FFB547"; // amber
-            } else if (loc.aqi <= 100) {
+            } else if (loc.aqi != null && loc.aqi <= 100) {
               markerColor = "#32D583"; // green
             }
 

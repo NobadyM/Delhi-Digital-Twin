@@ -93,7 +93,7 @@ export default function Sidebar({
         </nav>
       </div>
 
-      {/* Monitored Delhi Zones Explorer */}
+      {/* Monitored Baramati Zones Explorer */}
       <div className="sidebar-group sidebar-zones-group">
         <div className="sidebar-group-header">
           <span className="sidebar-group-title">
@@ -144,11 +144,11 @@ export default function Sidebar({
         <div className="sidebar-footer-card">
           <div className="footer-card-header">
             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
-            <span>Telemetry Health: Nominal</span>
+            <span>Telemetry Health: Source dependent</span>
           </div>
           <div className="footer-card-specs font-mono">
-            <div>Model: Isolation Forest</div>
-            <div>Sensors: 9 Nodes Active</div>
+            <div>Model: Training pending</div>
+            <div>Grid: 5 approximate points</div>
             <div>Sync: Auto (60s)</div>
           </div>
         </div>
