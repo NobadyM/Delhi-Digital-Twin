@@ -149,3 +149,18 @@ def test_stale_data_state_calculated_correctly(db_session):
     )
     assert refreshed is not None
     assert refreshed.freshness_status == "STALE"
+
+
+def test_open_meteo_carbon_monoxide_always_converts_ug_to_mg():
+    base = {
+        "us_aqi": 50,
+        "pm2_5": 10.0,
+        "pm10": 20.0,
+        "nitrogen_dioxide": 5.0,
+        "sulphur_dioxide": 2.0,
+        "ozone": 15.0,
+    }
+    high = validate_and_normalize_measurement({**base, "carbon_monoxide": 650.0})
+    low = validate_and_normalize_measurement({**base, "carbon_monoxide": 10.0})
+    assert high["co"] == 0.65
+    assert low["co"] == 0.01
