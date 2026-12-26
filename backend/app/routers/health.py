@@ -19,6 +19,7 @@ def get_health(db: Session = Depends(get_db)):
     station_count = 0
     last_obs_time = None
     freshness = "UNAVAILABLE"
+    latest_worker = None
 
     try:
         db.execute(text("SELECT 1"))
