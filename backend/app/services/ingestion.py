@@ -134,7 +134,7 @@ def validate_and_normalize_measurement(current: Dict[str, Any]) -> Dict[str, Any
     so2 = sanitize(current.get("sulphur_dioxide"), 0, 1000)
     raw_co = sanitize(current.get("carbon_monoxide"), 0, 100000)
     o3 = sanitize(current.get("ozone"), 0, 1000)
-    co = round(raw_co / 1000.0, 2) if raw_co and raw_co > 15 else raw_co
+    co = round(raw_co / 1000.0, 4) if raw_co is not None else None
 
     # US AQI is bounded to the standard 0–500 scale. Invalid values
     # are discarded rather than persisted as apparently valid observations.
