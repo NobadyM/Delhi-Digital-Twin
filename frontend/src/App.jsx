@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from "react";
+import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import "./App.css";
 
 // Services
@@ -26,7 +26,9 @@ export default function App() {
   const [isFallback, setIsFallback] = useState(false);
   const [apiError, setApiError] = useState(null);
   const [lastUpdated, setLastUpdated] = useState(null);
-  const [lastSyncedAt, setLastSyncedAt] = useState(new Date().toISOString());
+  const [lastSyncedAt, setLastSyncedAt] = useState(null);
+  const [freshnessStatus, setFreshnessStatus] = useState("UNKNOWN");
+  const requestInFlight = useRef(false);
 
   // UI state
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -41,20 +43,29 @@ export default function App() {
 
   // Data fetching logic
   const loadTelemetry = useCallback(async (isManualRefresh = false) => {
+    if (requestInFlight.current) return;
+    requestInFlight.current = true;
     if (isManualRefresh) setRefreshing(true);
-    
+
     try {
       const res = await fetchDigitalTwinTelemetry();
       setLiveData(res.liveData);
       setMapData(res.mapData);
       setIsFallback(res.isFallback);
       setApiError(res.error);
-      setLastUpdated(res.liveData?.measurement_timestamp || new Date().toISOString());
+      setLastUpdated(res.liveData?.measurement_timestamp || null);
       setLastSyncedAt(new Date().toISOString());
+      const locationFreshness = (res.mapData?.locations || []).map((item) => item.freshness_status);
+      const nextFreshness = res.liveData?.freshness_status
+        || (locationFreshness.includes("LIVE") ? "LIVE"
+          : locationFreshness.includes("DELAYED") ? "DELAYED"
+          : locationFreshness.includes("STALE") ? "STALE" : "UNKNOWN");
+      setFreshnessStatus(nextFreshness);
     } catch (err) {
       console.error("Telemetry load exception:", err);
       setApiError("Unexpected telemetry failure");
     } finally {
+      requestInFlight.current = false;
       setInitialLoading(false);
       setRefreshing(false);
     }
@@ -147,6 +158,7 @@ export default function App() {
         lastSyncedAt={lastSyncedAt}
         loading={refreshing}
         isFallback={isFallback}
+        freshnessStatus={freshnessStatus}
         onRefresh={() => loadTelemetry(true)}
         onOpenSimulator={() => setIsSimulatorOpen(true)}
         onOpenRawData={() => setIsRawDataOpen(true)}
