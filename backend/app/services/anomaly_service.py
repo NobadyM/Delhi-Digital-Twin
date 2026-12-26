@@ -122,6 +122,13 @@ def evaluate_and_persist_anomaly(db: Session, obs: Observation) -> Optional[Anom
     exceeded = _exceeded_parameters(obs)
     if not exceeded:
         _resolve_recovered_event(db, obs)
+        active = _active_rule_event(db, obs.station_name)
+        if active:
+            # Keep the live banner active during the first recovery observation.
+            obs.is_anomaly = True
+            obs.anomaly_score = active.anomaly_score
+            obs.anomaly_status = "Rule-based alert"
+            return active
         obs.anomaly_status = "Unknown"  # ML models are not production-validated.
         return None
 
