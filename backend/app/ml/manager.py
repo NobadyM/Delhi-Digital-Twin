@@ -31,7 +31,10 @@ class ModelManager:
 
     def load_model(self):
         # The inherited Delhi artifact and unvalidated CPCB pilot are not production models.
-        if not settings.MODEL_ENABLED:
+        if (
+            not settings.MODEL_ENABLED
+            or not settings.MODEL_VERSION.startswith("baramati_validated_")
+        ):
             self.model = None
             logger.info(
                 "Production ML disabled; confirmed rule-based screening remains available."
