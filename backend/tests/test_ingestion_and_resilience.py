@@ -71,6 +71,23 @@ def test_invalid_measurements_sanitized_or_flagged():
 
 def test_anomaly_events_deduplicated(db_session):
     now = datetime.now(timezone.utc)
+    previous = Observation(
+        station_name="Baramati Central",
+        latitude=18.1758,
+        longitude=74.6038,
+        observation_timestamp=now - timedelta(hours=1),
+        ingestion_timestamp=now - timedelta(hours=1),
+        pm25=350.0,
+        pm10=550.0,
+        no2=85.0,
+        so2=35.0,
+        co=3.5,
+        o3=60.0,
+        aqi=410,
+        aqi_status="Hazardous",
+        quality_status="VALID",
+        freshness_status="LIVE",
+    )
     observation = Observation(
         station_name="Baramati Central",
         latitude=18.1758,
@@ -85,20 +102,22 @@ def test_anomaly_events_deduplicated(db_session):
         o3=60.0,
         aqi=410,
         aqi_status="Hazardous",
+        quality_status="VALID",
+        freshness_status="LIVE",
     )
-    db_session.add(observation)
+    db_session.add_all([previous, observation])
     db_session.commit()
 
     first_event = evaluate_and_persist_anomaly(db_session, observation)
     db_session.commit()
     assert first_event is not None
+    assert first_event.anomaly_type == "confirmed_particulate_spike"
     assert db_session.query(AnomalyEvent).count() == 1
 
     second_event = evaluate_and_persist_anomaly(db_session, observation)
     db_session.commit()
     assert second_event is not None
     assert db_session.query(AnomalyEvent).count() == 1
-
 
 def test_stale_data_state_calculated_correctly(db_session):
     old_timestamp = datetime.now(timezone.utc) - timedelta(hours=3)
