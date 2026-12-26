@@ -136,12 +136,24 @@ def validate_and_normalize_measurement(current: Dict[str, Any]) -> Dict[str, Any
     o3 = sanitize(current.get("ozone"), 0, 1000)
     co = round(raw_co / 1000.0, 2) if raw_co and raw_co > 15 else raw_co
 
-    aqi_raw = current.get("us_aqi")
-    aqi = int(round(float(aqi_raw))) if aqi_raw is not None else None
+    # US AQI is bounded to the standard 0–500 scale. Invalid values
+    # are discarded rather than persisted as apparently valid observations.
+    aqi_value = sanitize(current.get("us_aqi"), 0, 500)
+    aqi = int(round(aqi_value)) if aqi_value is not None else None
 
-    quality = "VALID"
-    if pm25 is None and pm10 is None and aqi is None:
-        quality = "SUSPICIOUS"
+    # Flag records where a core measurement was supplied but rejected, as
+    # well as records with no usable core PM/AQI measurements at all.
+    invalid_core_measurement = any(
+        current.get(raw_key) is not None and normalized is None
+        for raw_key, normalized in (
+            ("pm2_5", pm25),
+            ("pm10", pm10),
+            ("us_aqi", aqi),
+        )
+    )
+    quality = "SUSPICIOUS" if (
+        invalid_core_measurement or (pm25 is None and pm10 is None and aqi is None)
+    ) else "VALID"
 
     return {
         "pm25": pm25,
