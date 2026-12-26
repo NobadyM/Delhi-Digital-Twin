@@ -23,23 +23,23 @@ def _exceeded_parameters(obs: Observation) -> Dict[str, float]:
     }
 
 
-def _previous_observation_confirms(
+def _confirmed_parameters(
     db: Session, obs: Observation, parameters: Dict[str, float]
-) -> bool:
+) -> list[str]:
     """Require the same pollutant to exceed its screening threshold twice."""
     previous = (
         db.query(Observation)
         .filter(
             Observation.station_name == obs.station_name,
             Observation.observation_timestamp < obs.observation_timestamp,
-            Observation.quality_status == "VALID",
-            Observation.freshness_status == "LIVE",
         )
         .order_by(Observation.observation_timestamp.desc())
         .first()
     )
     if previous is None:
-        return False
+        return []
+    if previous.quality_status != "VALID" or previous.freshness_status != "LIVE":
+        return []
 
     current_time = obs.observation_timestamp
     previous_time = previous.observation_timestamp
@@ -50,13 +50,13 @@ def _previous_observation_confirms(
 
     gap = current_time - previous_time
     if gap <= timedelta(0) or gap > CONFIRMATION_WINDOW:
-        return False
+        return []
 
-    return any(
-        getattr(previous, parameter) is not None
+    return [
+        parameter for parameter in parameters
+        if getattr(previous, parameter) is not None
         and float(getattr(previous, parameter)) > SPIKE_THRESHOLDS[parameter]
-        for parameter in parameters
-    )
+    ]
 
 
 def evaluate_and_persist_anomaly(db: Session, obs: Observation) -> Optional[AnomalyEvent]:
@@ -81,15 +81,10 @@ def evaluate_and_persist_anomaly(db: Session, obs: Observation) -> Optional[Anom
         obs.anomaly_status = "Unknown"  # ML models are not production-validated.
         return None
 
-    if not _previous_observation_confirms(db, obs, exceeded):
+    confirmed = _confirmed_parameters(db, obs, exceeded)
+    if not confirmed:
         obs.anomaly_status = "Watch"
         return None
-
-    confirmed = [
-        key for key in exceeded
-        if getattr(obs, key) is not None
-        and float(getattr(obs, key)) > SPIKE_THRESHOLDS[key]
-    ]
     if not confirmed:
         obs.anomaly_status = "Watch"
         return None
