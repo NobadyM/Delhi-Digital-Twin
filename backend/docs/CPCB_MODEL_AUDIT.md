@@ -35,6 +35,17 @@ No duplicate `(City, Station, timestamp)` rows were found in the hourly sheet. H
 
 The workbook retains extreme values. Examples in the complete hourly input reach PM2.5 821.36 µg/m³ and PM10 964.22 µg/m³. These are not automatically removed; station-level source validation and instrument plausibility review are required before deciding whether they are true events or data errors.
 
+## Reproducible training command
+
+From the `backend` directory, install the optional ML dependencies and run:
+
+\`\`\`powershell
+pip install -r requirements-ml.txt
+python scripts/train_cpcb_models.py --workbook "C:\\path\\to\\Baramati_CPCB_Cleaned_Model_Data_Formatted.xlsx" --output-dir artifacts/baramati_cpcb_pilot
+\`\`\`
+
+The script writes experimental artifacts and a JSON report to the selected output directory. It does not write to the production model path.
+
 ## Initial model experiment (not production validated)
 
 A chronological per-station split was used: 70% train, 15% validation, 15% test. The selected five-feature input was used for both One-Class SVM and a 24-hour LSTM Autoencoder. Validation-only thresholds were applied to the held-out test partition.
