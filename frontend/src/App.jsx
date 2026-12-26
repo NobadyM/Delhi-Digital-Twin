@@ -136,7 +136,7 @@ export default function App() {
   }, []);
 
   if (initialLoading) {
-    return <LoadingScreen message="Connecting to Delhi Digital Twin Stream & Spatial Nodes..." />;
+    return <LoadingScreen message="Connecting to Baramati Digital Twin API & Spatial Grid..." />;
   }
 
   return (
