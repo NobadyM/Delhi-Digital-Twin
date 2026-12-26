@@ -59,7 +59,7 @@ export default function PollutantGrid({ pollutants = {} }) {
         <div>
           <h3 className="section-title">Current Atmospheric Pollutant Concentrations</h3>
           <p className="section-subtitle">
-            Ground-level gas & particulate telemetry with CPCB/WHO regulatory benchmark comparison
+            Instantaneous Open-Meteo pollutant estimates against indicative reference thresholds; not a regulatory compliance assessment.
           </p>
         </div>
         <div className="section-legend">
@@ -89,7 +89,7 @@ export default function PollutantGrid({ pollutants = {} }) {
           const progressPercent = Math.min((val / cfg.maxScale) * 100, 100);
 
           let statusColor = "var(--color-success)";
-          let statusLabel = "Within Limits";
+          let statusLabel = "Below Reference";
           if (val > cfg.dangerThreshold) {
             statusColor = "var(--color-critical)";
             statusLabel = "Critical Surge";
@@ -134,7 +134,7 @@ export default function PollutantGrid({ pollutants = {} }) {
               </div>
 
               <div className="pollutant-meta-row font-mono">
-                <span>Std Limit: {cfg.standardLimit} {cfg.unit}</span>
+                <span>Reference: {cfg.standardLimit} {cfg.unit}</span>
                 <span style={{ color: statusColor }}>
                   {ratio >= 100 ? `+${(ratio - 100).toFixed(0)}%` : `${ratio.toFixed(0)}% of limit`}
                 </span>
