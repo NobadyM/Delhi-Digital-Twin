@@ -14,6 +14,7 @@ export default function Header({
   lastSyncedAt,
   loading,
   isFallback,
+  freshnessStatus = "UNKNOWN",
   onRefresh,
   onOpenSimulator,
   onOpenRawData,
@@ -80,17 +81,22 @@ export default function Header({
       {/* Right Controls */}
       <div className="header-controls">
         {/* Connection status badge */}
-        <div className={`status-pill ${isFallback ? "status-fallback" : "status-live"}`}>
+        <div className={`status-pill ${isFallback || freshnessStatus === "STALE" || freshnessStatus === "UNKNOWN" ? "status-fallback" : "status-live"}`}>
           <span className="status-ping" />
           {isFallback ? (
             <>
               <WifiOff className="w-3.5 h-3.5 text-amber-400" />
               <span>SOURCE UNAVAILABLE</span>
             </>
-          ) : (
+          ) : freshnessStatus === "LIVE" ? (
             <>
               <Wifi className="w-3.5 h-3.5 text-emerald-400" />
               <span>LIVE TELEMETRY</span>
+            </>
+          ) : (
+            <>
+              <WifiOff className="w-3.5 h-3.5 text-amber-400" />
+              <span>{freshnessStatus === "DELAYED" ? "DELAYED DATA" : freshnessStatus === "STALE" ? "STALE DATA" : "FRESHNESS UNKNOWN"}</span>
             </>
           )}
         </div>
