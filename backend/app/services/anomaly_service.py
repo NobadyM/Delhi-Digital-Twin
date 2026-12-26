@@ -5,59 +5,32 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.models import Observation, AnomalyEvent
 from app.ml.manager import model_manager
-
-logger = logging.getLogger("delhi_twin.services.anomaly")
-
+logger=logging.getLogger("baramati_twin.services.anomaly")
 
 def evaluate_and_persist_anomaly(db: Session, obs: Observation) -> Optional[AnomalyEvent]:
-    """
-    Evaluates an observation using the Isolation Forest model and physical rules.
-    Persists the AnomalyEvent if anomalous, deduplicating repeated detections.
-    """
-    pollutants = obs.to_pollutants_dict()
-    prediction, score = model_manager.predict(pollutants)
-
-    is_anomaly = (prediction == -1)
-
-    # Secondary physical check for sudden extreme spikes
-    pm25 = obs.pm25 or 0
-    pm10 = obs.pm10 or 0
-    is_spike = pm25 > 220 or pm10 > 400
-
-    # Populate precomputed anomaly fields on Observation record
-    obs.prediction = prediction
-    obs.anomaly_score = round(score, 4)
-    obs.is_anomaly = is_anomaly or is_spike
-    obs.anomaly_status = "Anomaly" if obs.is_anomaly else "Normal"
-
-    if not is_anomaly and not is_spike:
+    """Only report model findings when a validated model exists; otherwise keep status unknown."""
+    pm25=obs.pm25 or 0
+    pm10=obs.pm10 or 0
+    spike=pm25>220 or pm10>400
+    prediction=None
+    score=None
+    model_anomaly=False
+    if model_manager.is_loaded():
+        try:
+            prediction,score=model_manager.predict(obs.to_pollutants_dict())
+            model_anomaly=prediction==-1
+        except Exception:
+            logger.exception("Anomaly inference failed")
+    obs.prediction=prediction
+    obs.anomaly_score=round(score,4) if score is not None else None
+    obs.is_anomaly=bool(model_anomaly or spike)
+    obs.anomaly_status="Anomaly" if obs.is_anomaly else ("Normal" if model_manager.is_loaded() else "Unknown")
+    if not obs.is_anomaly:
         return None
-
-    anomaly_type = "sudden_spike" if is_spike else "isolation_forest_outlier"
-    affected_param = "PM2.5/PM10" if is_spike else "MULTIVARIATE"
-
-    # Check deduplication
-    existing = db.query(AnomalyEvent).filter(
-        AnomalyEvent.station_name == obs.station_name,
-        AnomalyEvent.observation_timestamp == obs.observation_timestamp,
-        AnomalyEvent.model_version == settings.MODEL_VERSION,
-    ).first()
-
+    anomaly_type="sudden_spike_rule" if spike else "baramati_model_outlier"
+    existing=db.query(AnomalyEvent).filter(AnomalyEvent.station_name==obs.station_name,AnomalyEvent.observation_timestamp==obs.observation_timestamp,AnomalyEvent.model_version==settings.MODEL_VERSION).first()
     if existing:
-        logger.debug(f"Anomaly event already recorded for {obs.station_name} at {obs.observation_timestamp}")
         return existing
-
-    event = AnomalyEvent(
-        station_name=obs.station_name,
-        detection_timestamp=datetime.now(timezone.utc),
-        observation_timestamp=obs.observation_timestamp,
-        anomaly_type=anomaly_type,
-        affected_parameter=affected_param,
-        observed_value=pm25 if is_spike else float(obs.aqi or 0),
-        baseline_value=60.0 if is_spike else 150.0,
-        anomaly_score=score,
-        model_version=settings.MODEL_VERSION,
-        event_status="ACTIVE",
-    )
+    event=AnomalyEvent(station_name=obs.station_name,detection_timestamp=datetime.now(timezone.utc),observation_timestamp=obs.observation_timestamp,anomaly_type=anomaly_type,affected_parameter="PM2.5/PM10" if spike else "MULTIVARIATE",observed_value=pm25 if spike else float(obs.aqi or 0),baseline_value=None,anomaly_score=score if score is not None else 0.0,model_version="rule_based_spike_v1" if spike else settings.MODEL_VERSION,event_status="ACTIVE")
     db.add(event)
     return event
