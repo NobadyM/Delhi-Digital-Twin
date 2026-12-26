@@ -64,10 +64,10 @@ def get_live_data(db: Session = Depends(get_db)):
         "ingestion_timestamp": format_utc_iso(obs.ingestion_timestamp),
         "server_time": format_utc_iso(datetime.now(timezone.utc)),
         "prediction": obs.prediction,
-        "anomaly": obs.anomaly_status,
-        "anomaly_status": obs.anomaly_status,
-        "is_anomaly": obs.is_anomaly,
-        "anomaly_score": obs.anomaly_score,
+        "anomaly": obs.anomaly_status if obs.freshness_status == "LIVE" else "Unknown",
+        "anomaly_status": obs.anomaly_status if obs.freshness_status == "LIVE" else "Unknown",
+        "is_anomaly": bool(obs.is_anomaly and obs.freshness_status == "LIVE"),
+        "anomaly_score": obs.anomaly_score if obs.freshness_status == "LIVE" else None,
         "quality_status": obs.quality_status,
         "freshness_status": obs.freshness_status,
     }
@@ -96,10 +96,11 @@ def get_map_data(db: Session = Depends(get_db)):
                 "pollutants": obs.to_pollutants_dict(),
                 "measurement_timestamp": format_utc_iso(obs.observation_timestamp),
                 "prediction": obs.prediction,
-                "anomaly": obs.anomaly_status,
-                "anomaly_status": obs.anomaly_status,
-                "is_anomaly": obs.is_anomaly,
-                "anomaly_score": obs.anomaly_score,
+                "anomaly": obs.anomaly_status if obs.freshness_status == "LIVE" else "Unknown",
+                "anomaly_status": obs.anomaly_status if obs.freshness_status == "LIVE" else "Unknown",
+                "is_anomaly": bool(obs.is_anomaly and obs.freshness_status == "LIVE"),
+                "anomaly_score": obs.anomaly_score if obs.freshness_status == "LIVE" else None,
+                "freshness_status": obs.freshness_status,
             })
         else:
             location_results.append({
