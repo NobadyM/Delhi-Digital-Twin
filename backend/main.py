@@ -11,7 +11,7 @@ from app.config import settings
 from app.database import engine, Base
 from app.ml.manager import model_manager
 from app.services.worker import ingestion_worker
-from app.routers import legacy, observations, forecasts, anomalies, health
+from app.routers import legacy, observations, forecasts, anomalies, health, pilot
 
 logging.basicConfig(
     level=logging.INFO if not settings.DEBUG else logging.DEBUG,
@@ -49,7 +49,8 @@ app = FastAPI(
     description=(
         "Digital Twin backend for Baramati-area air-quality grid monitoring. "
         "Provides persisted telemetry, forecasts and anomaly indicators. "
-        "The current upstream AQI value is US AQI, not CPCB India AQI."
+        "The current upstream AQI value is US AQI, not CPCB India AQI. "
+        "Experimental CPCB pilot inference is isolated under /api/ml/pilot and does not create alerts."
     ),
     version=settings.APP_VERSION,
     lifespan=lifespan,
@@ -106,6 +107,7 @@ app.include_router(observations.router)
 app.include_router(forecasts.router)
 app.include_router(anomalies.router)
 app.include_router(health.router)
+app.include_router(pilot.router)
 
 
 if __name__ == "__main__":
