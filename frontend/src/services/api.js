@@ -23,7 +23,7 @@ export function getAQIClassification(value){
 function mapRecord(item,station){
  const c=item.current||{},aqi=c.us_aqi==null?null:Math.round(c.us_aqi);
  const timestamp=c.time?new Date(`${c.time}:00+05:30`).toISOString():null;
- return{name:station.name,latitude:station.latitude,longitude:station.longitude,aqi,aqi_status:getAQIClassification(aqi).category,pollutants:{"PM2.5":c.pm2_5??null,PM10:c.pm10??null,NO2:c.nitrogen_dioxide??null,SO2:c.sulphur_dioxide??null,CO:c.carbon_monoxide==null?null:(c.carbon_monoxide>15?c.carbon_monoxide/1000:c.carbon_monoxide),O3:c.ozone??null},measurement_timestamp:timestamp,freshness_status:timestamp?"LIVE":"UNAVAILABLE",prediction:null,anomaly:"Unknown",anomaly_status:"Unknown",is_anomaly:false,anomaly_score:null,hotspot:false};
+ return{name:station.name,latitude:station.latitude,longitude:station.longitude,aqi,aqi_status:getAQIClassification(aqi).category,pollutants:{"PM2.5":c.pm2_5??null,PM10:c.pm10??null,NO2:c.nitrogen_dioxide??null,SO2:c.sulphur_dioxide??null,CO:c.carbon_monoxide==null?null:c.carbon_monoxide/1000,O3:c.ozone??null},measurement_timestamp:timestamp,freshness_status:timestamp?"LIVE":"UNAVAILABLE",prediction:null,anomaly:"Unknown",anomaly_status:"Unknown",is_anomaly:false,anomaly_score:null,hotspot:false};
 }
 async function directTelemetry(){
  const lat=BARAMATI_STATIONS.map(x=>x.latitude).join(","),lon=BARAMATI_STATIONS.map(x=>x.longitude).join(",");
