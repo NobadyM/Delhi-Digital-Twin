@@ -27,7 +27,7 @@ def get_health(db: Session = Depends(get_db)):
         db_ok = True
         latest_obs = (
             db.query(Observation)
-            .order_by(Observation.ingestion_timestamp.desc())
+            .order_by(Observation.observation_timestamp.desc())
             .first()
         )
         if latest_obs:
@@ -38,12 +38,12 @@ def get_health(db: Session = Depends(get_db)):
             if observed_at.tzinfo is None:
                 observed_at = observed_at.replace(tzinfo=timezone.utc)
             age = datetime.now(timezone.utc) - observed_at.astimezone(timezone.utc)
-            if age <= timedelta(minutes=settings.DELAYED_THRESHOLD_MINUTES):
-                freshness = "LIVE"
-            elif age <= timedelta(minutes=settings.STALE_THRESHOLD_MINUTES):
-                freshness = "DELAYED"
-            else:
+            if age < timedelta(minutes=-5) or age > timedelta(minutes=settings.STALE_THRESHOLD_MINUTES):
                 freshness = "STALE"
+            elif age <= timedelta(minutes=settings.DELAYED_THRESHOLD_MINUTES):
+                freshness = "LIVE"
+            else:
+                freshness = "DELAYED"
 
         latest_worker = (
             db.query(WorkerLog)
