@@ -26,3 +26,11 @@ dist-ssr/
 .idea/
 .vscode/
 *.log
+
+# Local environment configuration
+/frontend/.env
+/backend/.env
+
+# Local databases
+/backend/delhi_digital_twin.db
+/backend/baramati_digital_twin.db

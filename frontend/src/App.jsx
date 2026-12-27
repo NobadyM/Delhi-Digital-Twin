@@ -201,7 +201,7 @@ export default function App() {
           />
 
           {/* Experimental model inference is isolated from production alerts */}
-          <PilotModelPanel pollutants={currentPollutants} />
+          <PilotModelPanel locations={allLocations} />
 
           {/* Primary Geospatial Digital Twin Map */}
           <div id="map-section">

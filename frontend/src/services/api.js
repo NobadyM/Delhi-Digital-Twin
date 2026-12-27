@@ -61,7 +61,7 @@ export async function scorePilot(pollutants) {
  });
  if(!response.ok){
   let detail=`Pilot API HTTP ${response.status}`;
-  try{const body=await response.json();detail=body.detail||detail;}catch{}
+  try{const body=await response.json();detail=body.detail||detail;}catch{/* Ignore non-JSON error responses. */}
   throw new Error(typeof detail==="string"?detail:"Pilot scoring request failed");
  }
  return response.json();
